@@ -46,6 +46,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opencaller.util.PhoneNumbers
+import com.opencaller.util.SafeUrls
 
 enum class Tab(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Filled.Home),
@@ -89,7 +90,12 @@ class MainActivity : ComponentActivity() {
         Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
     }
 
+    /** Only https links to Google search or this repo on GitHub (see SafeUrls) ever leave the app. */
     fun openUrl(url: String) {
+        if (!SafeUrls.isAllowed(url)) {
+            Toast.makeText(this, "Link blocked", Toast.LENGTH_SHORT).show()
+            return
+        }
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
         } catch (e: ActivityNotFoundException) {

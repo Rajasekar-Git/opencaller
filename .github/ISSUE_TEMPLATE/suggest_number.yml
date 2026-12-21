@@ -1,0 +1,71 @@
+name: Suggest a spam number
+description: A number that called YOU with a scam or spam call. Read the rules first.
+title: "Suggest number: "
+labels: ["number-suggestion", "needs-review"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A wrong "scam" label can hurt a real person. Please read the [rules for number submissions](https://github.com/Rajasekar-Git/opencaller/blob/main/CONTRIBUTING.md#rules-for-number-submissions).
+        A number is added only after **2 or more independent reports**. Maintainers can refuse any suggestion.
+        **Do not** post recordings, names, addresses or other personal details of anyone.
+  - type: input
+    id: number
+    attributes:
+      label: Number
+      description: The number that called you, with country code.
+      placeholder: "+91 98765 43210"
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - loan_scam
+        - kyc_scam
+        - parcel_scam
+        - telemarketing
+    validations:
+      required: true
+  - type: input
+    id: date_range
+    attributes:
+      label: Date range of the calls
+      description: First and last time this number called you.
+      placeholder: "2026-12-01 to 2026-12-18"
+    validations:
+      required: true
+  - type: textarea
+    id: what_was_said
+    attributes:
+      label: What was said on the call
+      description: In your own words. What did they ask for or offer? No recordings, no personal details.
+      placeholder: "Said my bank KYC expires today and asked me to share the OTP."
+    validations:
+      required: true
+  - type: input
+    id: local_reports
+    attributes:
+      label: Reports on my phone (optional)
+      description: Filled in by the app.
+    validations:
+      required: false
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Rules
+      description: All boxes are required.
+      options:
+        - label: This number called **me**, and the call was a scam or spam call.
+          required: true
+        - label: This is **not** a personal dispute, an ex-partner, family, neighbour, colleague, or someone who owes me money.
+          required: true
+        - label: This is **not** a debt collector's personal number, a politician, a journalist, or anyone reported because of who they are or what they said.
+          required: true
+        - label: I have **not** included recordings, screenshots of chats, or personal details of anyone.
+          required: true
+        - label: I understand the number is added only after 2+ independent reports, maintainers can refuse it, and the owner can ask for removal.
+          required: true
+        - label: I agree to follow the [Code of Conduct](https://github.com/Rajasekar-Git/opencaller/blob/main/CODE_OF_CONDUCT.md).
+          required: true

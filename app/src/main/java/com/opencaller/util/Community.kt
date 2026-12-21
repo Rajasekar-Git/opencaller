@@ -1,6 +1,5 @@
 package com.opencaller.util
 
-import android.net.Uri
 import java.net.URLEncoder
 import com.opencaller.data.Categories
 
@@ -16,26 +15,21 @@ object Community {
     fun issueTitle(number: String, category: String) =
         "Suggest number: ${PhoneNumbers.pretty(number)} (${Categories.label(category)})"
 
-    fun issueBody(number: String, category: String, localReports: Int): String = """
-        |**Number:** ${PhoneNumbers.pretty(number)}
-        |**Suggested category:** ${Categories.label(category)} (`$category`)
-        |**Reports on my phone:** $localReports
-        |
-        |**What happened on the call (no personal details please):**
-        |
-        |
-        |---
-        |Before submitting: only suggest numbers you are confident about. A wrong label can hurt a real person.
-        |Sent by hand from OpenCaller. The app itself never uploads anything.
-    """.trimMargin()
-
-    fun newIssueUrl(number: String, category: String, localReports: Int): String =
-        Uri.Builder().scheme("https").authority("github.com")
-            .appendPath(OWNER_GITHUB).appendPath(GITHUB_REPO).appendPath("issues").appendPath("new")
-            .appendQueryParameter("title", issueTitle(number, category))
-            .appendQueryParameter("body", issueBody(number, category, localReports))
-            .appendQueryParameter("labels", "number-suggestion")
-            .build().toString()
+    /**
+     * Opens the "Suggest a number" issue form (.github/ISSUE_TEMPLATE/suggest_number.yml) with the
+     * number and category filled in. The user still has to tick the rules and describe the call.
+     * Query keys must match the form's field ids.
+     */
+    fun newIssueUrl(number: String, category: String, localReports: Int): String {
+        val q = listOf(
+            "template" to "suggest_number.yml",
+            "title" to issueTitle(number, category),
+            "number" to PhoneNumbers.pretty(number),
+            "category" to category,
+            "local_reports" to localReports.toString(),
+        ).joinToString("&") { (k, v) -> k + "=" + URLEncoder.encode(v, "UTF-8") }
+        return "https://github.com/$OWNER_GITHUB/$GITHUB_REPO/issues/new?$q"
+    }
 }
 
 /**

@@ -10,6 +10,8 @@ import com.opencaller.data.BlockRule
 import com.opencaller.data.BlockedLogEntry
 import com.opencaller.data.CallLogReader
 import com.opencaller.data.CallerEntry
+import com.opencaller.data.JsonCodec
+import com.opencaller.data.Repository
 import com.opencaller.util.PhoneNumbers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -36,10 +38,13 @@ sealed interface SearchResult {
 /** State for a number the user tapped (Recents / Search / Block list). */
 data class NumberDetail(
     val number: String,
+    /** The stored entry (shown even when the user marked it "Not spam", so they can undo). */
     val entry: CallerEntry?,
     val blocked: Boolean,
     val allowed: Boolean,
     val offerAutoBlock: Boolean = false,
+    /** User said "Not spam / wrong label": the spam label is ignored on this phone. */
+    val notSpam: Boolean = false,
 )
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -107,7 +112,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun refreshDetail(number: String, offerAutoBlock: Boolean = false) {
-        _detail.value = NumberDetail(number, repo.lookup(number), repo.isNumberBlocked(number), repo.isAllowed(number), offerAutoBlock)
+        _detail.value = NumberDetail(
+            number, repo.lookupStored(number), repo.isNumberBlocked(number), repo.isAllowed(number), offerAutoBlock,
+            notSpam = repo.isMarkedNotSpam(number),
+        )
     }
 
     fun closeDetail() { _detail.value = null }
@@ -129,6 +137,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun allow(number: String) = viewModelScope.launch {
         repo.allowNumber(number); refreshDetail(number); _message.value = "Allowed: never flagged or blocked"
+    }
+
+    fun markNotSpam(number: String) = viewModelScope.launch {
+        repo.markNotSpam(number); refreshDetail(number)
+        _message.value = "Marked not spam on this phone. The shared label is ignored here."
+        afterChange()
+    }
+
+    fun undoNotSpam(number: String) = viewModelScope.launch {
+        repo.undoNotSpam(number); refreshDetail(number); _message.value = "Label shown again"; afterChange()
     }
 
     fun removeAllowed(number: String) = viewModelScope.launch { repo.removeAllowed(number) }
@@ -153,20 +171,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Import waiting for the user's "Import" tap. Nothing is written before that. */
+    private val _importPreview = MutableStateFlow<Repository.ImportPreview?>(null)
+    val importPreview = _importPreview.asStateFlow()
+
     fun importFrom(uri: Uri) = viewModelScope.launch {
         try {
             val json = withContext(Dispatchers.IO) {
-                getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() }
-                    ?: error("Could not open file")
+                val stream = getApplication<Application>().contentResolver.openInputStream(uri)
+                    ?: throw JsonCodec.ImportException("Could not open the file")
+                stream.use { JsonCodec.readLimited(it) }
             }
-            val s = repo.importJson(json)
-            _message.value = "Imported ${s.numbers} numbers, ${s.blocks} block rules, ${s.allowed} allowed" +
-                if (s.skipped > 0) " (${s.skipped} skipped)" else ""
-            afterChange()
-        } catch (e: Exception) {
+            val p = repo.previewImport(json)
+            if (p.isEmpty) _message.value = "Nothing to import in this file" +
+                if (p.backup.skipped > 0) " (${p.backup.skipped} invalid rows skipped)" else ""
+            else _importPreview.value = p
+        } catch (e: JsonCodec.ImportException) {
             _message.value = "Import failed: ${e.message}"
+        } catch (e: Exception) {
+            // Do not echo exception text: it may contain file content.
+            _message.value = "Import failed: the file could not be read"
         }
     }
+
+    fun confirmImport() = viewModelScope.launch {
+        val p = _importPreview.value ?: return@launch
+        _importPreview.value = null
+        val s = repo.applyImport(p)
+        _message.value = "Imported ${s.numbers} numbers, ${s.blocks} block rules, ${s.allowed} allowed" +
+            if (s.skipped > 0) " (${s.skipped} skipped)" else ""
+        afterChange()
+    }
+
+    fun cancelImport() { _importPreview.value = null }
 
     private fun afterChange() {
         if (_recents.value.isNotEmpty()) loadRecents()
@@ -174,3 +211,4 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         (_search.value as? SearchResult.NotFound)?.let { search(it.number) }
     }
 }
+

@@ -1,0 +1,45 @@
+name: Remove my number
+description: Your number is wrongly labelled in OpenCaller's shared list. Handled promptly.
+title: "Remove my number: "
+labels: ["remove-number", "priority"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Sorry about this. A maintainer **removes the entry while your request is reviewed**, normally within 72 hours.
+        You do **not** need to prove who you are or post any ID. Please do not post private information here.
+        Prefer not to post publicly? Use the repository's **Security** tab -> **Report a vulnerability** and start the title with "Remove my number".
+        Tip: anyone can also tap **Not spam / wrong label** in the app to ignore a label on their own phone.
+  - type: input
+    id: number
+    attributes:
+      label: Number
+      description: The number that is wrongly listed, with country code.
+      placeholder: "+91 98765 43210"
+    validations:
+      required: true
+  - type: dropdown
+    id: relation
+    attributes:
+      label: This number is
+      options:
+        - My personal number
+        - My business's number
+        - A number I recently got (it may have belonged to someone else before)
+        - Someone else's (I am reporting a wrong label for them)
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why the label is wrong (optional)
+      description: Anything that helps us. Keep it short; no personal documents.
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirm
+      options:
+        - label: I have not included ID documents, addresses or other private information.
+          required: true

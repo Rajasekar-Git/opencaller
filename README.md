@@ -19,8 +19,8 @@ A 100% local, offline, open-source caller ID and spam blocker for Android.
 
 While the phone rings, OpenCaller looks the number up in its local Room database (a primary-key lookup, a few ms):
 
-- **Spam** -> heads-up notification "Suspected Spam - <category> - Reported N times" with **Block / Report Spam / Allow**.
-- **Business / government** -> "<name> - Verified Business".
+- **Spam** -> heads-up notification "Suspected Spam - <category> - N reports", saying where the label came from (*Reported by you* / *Reported by community* / *From a list you imported*), with **Block / Report Spam / Not spam**.
+- **Business / government** -> "<name> - Verified Business" (only for reviewed data; imported lists show "not verified").
 - **Unknown** -> nothing.
 - **Blocked number or blocked category** -> rejected silently (it still shows in your call log, no missed-call notification) and written to the Blocked Log.
 - **Silence unknown callers** (off by default) -> the phone does not ring, but the call is *not* rejected. "Unknown" = not in the local database (or flagged spam) **and** you have never called or answered that number according to your call log.
@@ -84,14 +84,25 @@ Debug builds are signed with the local Android debug key. For a real release, cr
 
 ## Number actions
 
-Tapping a number in Recents, the Blocked Log, Search or the block list opens a sheet with: **Copy number**, **Search** (local database), **Report spam**, **Block / Unblock**, **Allow**, and two browser actions:
+Tapping a number in Recents, the Blocked Log, Search or the block list opens a sheet with: **Copy number**, **Search** (local database), **Report spam**, **Block / Unblock**, **Not spam / wrong label** (ignores the label on this phone, whatever the shared list says), **Allow**, and two browser actions:
 
 - **Search on the web** - opens your browser with a Google search for the number. *The number goes to Google.* This is the only action that sends anything out, and only when you tap it.
 - **Suggest this number to community** - see below.
 
 ## Community suggestions
 
-"Suggest this number to community" opens a pre-filled GitHub *new issue* page in your browser. Nothing is sent unless you press Submit there. Set your GitHub account once in `app/src/main/java/com/opencaller/util/Community.kt` (`OWNER_GITHUB`); forks should change it to their own account.
+"Suggest this number to community" opens the **Suggest a spam number** issue form on GitHub in your browser, with the number filled in. Nothing is sent unless you tick the rules and press Submit there. Read the [rules for number submissions](CONTRIBUTING.md#rules-for-number-submissions) first. Set your GitHub account once in `app/src/main/java/com/opencaller/util/Community.kt` (`OWNER_GITHUB`); forks should change it to their own account.
+
+## Safety & responsible use
+
+- **Labels can be wrong. Never threaten or harass a caller.** The app shows this next to every spam label.
+- Every label says where it came from: *Reported by you*, *Reported by community*, *From a list you imported* or *Example data*.
+- **Not spam / wrong label** ignores a label on your phone. Imported lists can never undo that, never overwrite numbers you reported yourself, and never pretend to be "Reported by you".
+- Imports are checked (size, number format, known categories, sane values) and the app **asks before writing anything**. Only import files from people you trust.
+- Community numbers are added only for numbers that called the reporter with a scam/spam, after **2+ independent reports**; no personal disputes, ex-partners, debt collectors' personal numbers, politicians or journalists. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Is your number wrongly listed?** Open a *Remove my number* issue: the entry is removed while it is reviewed.
+- Security problems: report privately, see [SECURITY.md](SECURITY.md). Community rules: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- Built to stay private: no `INTERNET` permission (tests fail if any library adds one), no logging of numbers, no backup, release builds minified and not debuggable, links only to Google search and this repo.
 
 ## License
 

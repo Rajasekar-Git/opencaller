@@ -3,7 +3,6 @@ package com.opencaller.screening
 import android.os.Build
 import android.telecom.Call
 import android.telecom.CallScreeningService
-import android.util.Log
 import com.opencaller.app
 import com.opencaller.data.CallLogReader
 import com.opencaller.util.PhoneNumbers
@@ -31,15 +30,14 @@ class CallScreeningServiceImpl : CallScreeningService() {
         val raw = details.handle?.schemeSpecificPart
         val number = PhoneNumbers.normalize(raw)
         scope.launch {
-            val started = System.nanoTime()
+            // Fail open: if the lookup breaks, the call rings normally. Nothing is logged:
+            // numbers and call data never go to logcat (other apps / bug reports could read it).
             val decision = try {
                 decide(number)
-            } catch (t: Throwable) {
-                Log.w(TAG, "lookup failed, letting call through", t)
+            } catch (t: Exception) {
                 ScreeningDecision.ALLOW
             }
             respondToCall(details, buildResponse(decision))
-            Log.d(TAG, "screened in ${(System.nanoTime() - started) / 1_000_000} ms")
             val repo = app.repository
             decision.logReason?.let { repo.logBlocked(number, it) }
             when (decision.notice) {
@@ -87,6 +85,4 @@ class CallScreeningServiceImpl : CallScreeningService() {
         scope.cancel()
         super.onDestroy()
     }
-
-    companion object { private const val TAG = "OpenCaller" }
 }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Recents screen + "silence unknown callers" (a number you have talked to before is not unknown).
          Read on the device only; never uploaded. -->
@@ -8,12 +9,19 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- No INTERNET permission: the app cannot talk to any server.
-         "Suggest to community" hands a URL to your browser instead. -->
+         "Suggest to community" hands a URL to your browser instead.
+         The lines below strip these permissions even if a library ever tries to add them;
+         ManifestSecurityTest fails the build if any unexpected permission appears. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
 
 
     <application
         android:name=".OpenCallerApp"
         android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:usesCleartextTraffic="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
@@ -30,6 +38,8 @@
             </intent-filter>
         </activity>
 
+        <!-- Exported because Android's telecom system binds to it; the permission means only the
+             system (which holds BIND_SCREENING_SERVICE) can call it. Never remove the permission. -->
         <service
             android:name=".screening.CallScreeningServiceImpl"
             android:exported="true"
@@ -39,6 +49,7 @@
             </intent-filter>
         </service>
 
+        <!-- Only our own explicit, immutable PendingIntents reach this: never export it. -->
         <receiver
             android:name=".screening.NotificationActionReceiver"
             android:exported="false" />

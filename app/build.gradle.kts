@@ -14,12 +14,14 @@ android {
         applicationId = "com.opencaller"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     buildTypes {
         release {
+            // Security: never ship a debuggable build; shrink + obfuscate (ReleaseConfigTest checks this).
+            isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -41,6 +43,11 @@ android {
 }
 
 kotlin { jvmToolchain(21) }
+
+// ManifestSecurityTest reads the merged manifests (all libraries included) of both build types.
+tasks.matching { it.name == "testDebugUnitTest" || it.name == "testReleaseUnitTest" }.configureEach {
+    dependsOn("processDebugMainManifest", "processReleaseMainManifest")
+}
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")

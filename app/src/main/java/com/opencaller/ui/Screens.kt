@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -59,6 +60,7 @@ import com.opencaller.data.BlockRule
 import com.opencaller.data.Categories
 import com.opencaller.data.CallerEntry
 import com.opencaller.screening.ScreeningPolicy
+import com.opencaller.util.Labels
 import com.opencaller.util.PhoneNumbers
 import java.text.DateFormat
 import java.util.Date
@@ -77,14 +79,14 @@ fun EntryBadge(entry: CallerEntry?) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Warning, null, tint = SpamRed, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Suspected spam - ${Categories.label(entry.category)} - ${entry.reportsCount} reports",
+                Text("Suspected spam - ${Categories.label(entry.category)} - ${Labels.reports(entry.reportsCount)} - ${Labels.origin(entry.source)}",
                     color = SpamRed, style = MaterialTheme.typography.bodySmall)
             }
         else ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Verified, null, tint = SafeGreen, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("${entry.name} - ${Categories.label(entry.category)}", color = SafeGreen,
+                Text("${entry.name} - ${Labels.trustedLabel(entry)}", color = SafeGreen,
                     style = MaterialTheme.typography.bodySmall)
             }
     }
@@ -359,6 +361,24 @@ fun SettingsScreen(vm: AppViewModel, modifier: Modifier, roleHeld: Boolean, onEn
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         it?.let(vm::importFrom)
+    }
+    val preview by vm.importPreview.collectAsStateWithLifecycle()
+    preview?.let { p ->
+        AlertDialog(
+            onDismissRequest = vm::cancelImport,
+            title = { Text("Import this file?") },
+            text = {
+                Text(
+                    "${p.newNumbers} new numbers, ${p.changed} existing numbers would get a new label, " +
+                        "${p.blockRules} block rules, ${p.allowed} allowed numbers." +
+                        (if (p.keptYours > 0) " ${p.keptYours} numbers you reported yourself are kept as they are." else "") +
+                        (if (p.backup.skipped > 0) " ${p.backup.skipped} invalid rows will be skipped." else "") +
+                        "\n\nOnly import files from people you trust. ${Labels.DISCLAIMER}",
+                )
+            },
+            confirmButton = { TextButton(onClick = vm::confirmImport) { Text("Import") } },
+            dismissButton = { TextButton(onClick = vm::cancelImport) { Text("Cancel") } },
+        )
     }
 
     LazyColumn(modifier.fillMaxSize()) {

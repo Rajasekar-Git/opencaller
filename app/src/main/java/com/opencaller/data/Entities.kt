@@ -42,6 +42,16 @@ data class AllowedNumber(
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
+/**
+ * "Not spam / wrong label": the user says a shared (or their own) spam label is wrong for this number.
+ * Stored on this phone only; wins over any spam label from starter data, imports or community lists.
+ */
+@Entity(tableName = "label_overrides")
+data class LabelOverride(
+    @PrimaryKey val number: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
 @Entity(tableName = "blocked_log", indices = [Index("timestamp")])
 data class BlockedLogEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

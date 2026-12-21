@@ -19,6 +19,8 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.opencaller.data.Categories
 import com.opencaller.util.Community
+import com.opencaller.util.Labels
 import com.opencaller.util.PhoneNumbers
 import com.opencaller.util.WebSearch
 
@@ -83,10 +86,20 @@ fun NumberSheet(
             Column(Modifier.padding(horizontal = 24.dp)) {
                 Text(PhoneNumbers.pretty(d.number), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
+                val spamLabel = d.entry != null && Categories.isSpam(d.entry.category)
                 if (d.entry == null) Text("Not in local database", style = MaterialTheme.typography.bodyMedium)
-                else {
+                else if (spamLabel && d.notSpam) {
+                    Text("You marked this as not spam", style = MaterialTheme.typography.titleMedium, color = SafeGreen)
+                    Text(
+                        "Ignored label: ${Categories.label(d.entry.category)} - ${Labels.origin(d.entry.source)}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                } else {
                     Text(d.entry.name, style = MaterialTheme.typography.titleMedium)
                     EntryBadge(d.entry)
+                }
+                if (spamLabel) {
+                    Text(Labels.DISCLAIMER, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                 }
                 if (d.blocked) Text("Blocked", color = SpamRed)
                 if (d.allowed) Text("Allowed", color = SafeGreen)
@@ -117,6 +130,13 @@ fun NumberSheet(
             SheetAction(Icons.Filled.Flag, "Report spam", "Saved on this phone only") { reporting = true }
             if (d.blocked) SheetAction(Icons.Filled.Block, "Unblock") { vm.unblock(d.number) }
             else SheetAction(Icons.Filled.Block, "Block", "Reject calls from this number silently") { vm.block(d.number) }
+            if (d.entry != null && Categories.isSpam(d.entry.category)) {
+                if (d.notSpam) SheetAction(Icons.AutoMirrored.Filled.Undo, "Show the spam label again") { vm.undoNotSpam(d.number) }
+                else SheetAction(
+                    Icons.Filled.ThumbUp, "Not spam / wrong label",
+                    "Ignore this label on this phone only",
+                ) { vm.markNotSpam(d.number) }
+            }
             if (!d.allowed) SheetAction(Icons.Filled.CheckCircle, "Allow", "Never flag, block or silence this number") { vm.allow(d.number) }
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             Text(

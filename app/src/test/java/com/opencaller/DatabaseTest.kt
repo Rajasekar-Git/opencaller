@@ -119,4 +119,98 @@ class DatabaseTest {
         repo.importJson("""[{"number":"+910000000101","category":"loan_scam","reports_count":2}]""")
         assertEquals(7, repo.lookup("+910000000101")?.reportsCount)
     }
+
+    // ---- anti-misuse: "Not spam / wrong label" and safe imports
+
+    @Test fun notSpamHidesSharedLabelOnThisPhoneOnly() = runBlocking {
+        db.callerDao().upsert(CallerEntry("+910000000201", "x", Categories.KYC_SCAM, 22, "community", 1))
+        repo.markNotSpam("+91 00000 00201")
+        assertNull(repo.lookup("+910000000201"))                    // screening / lists see no label
+        assertEquals(22, repo.lookupStored("+910000000201")?.reportsCount) // still stored, so it can be undone
+        assertTrue(repo.isMarkedNotSpam("+910000000201"))
+        repo.undoNotSpam("+910000000201")
+        assertEquals(Categories.KYC_SCAM, repo.lookup("+910000000201")?.category)
+    }
+
+    @Test fun notSpamDoesNotHideTrustedLabels() = runBlocking {
+        db.callerDao().upsert(CallerEntry("+910000100101", "Bank", Categories.BUSINESS, 0, "example", 1))
+        repo.markNotSpam("+910000100101")
+        assertEquals(Categories.BUSINESS, repo.lookup("+910000100101")?.category)
+    }
+
+    @Test fun reportingAgainClearsNotSpam() = runBlocking {
+        db.callerDao().upsert(CallerEntry("+910000000201", "x", Categories.KYC_SCAM, 2, "community", 1))
+        repo.markNotSpam("+910000000201")
+        repo.reportSpam("+910000000201", Categories.KYC_SCAM)
+        assertFalse(repo.isMarkedNotSpam("+910000000201"))
+        assertEquals(3, repo.lookup("+910000000201")?.reportsCount)
+    }
+
+    @Test fun importedListCannotUndoNotSpam() = runBlocking {
+        repo.markNotSpam("+910000000201")
+        repo.importJson("""[{"number":"+910000000201","category":"kyc_scam","reports_count":50,"source":"community"}]""")
+        assertNull(repo.lookup("+910000000201"))
+    }
+
+    @Test fun previewWritesNothingUntilApplied() = runBlocking {
+        db.callerDao().upsert(CallerEntry("+910000000101", "old", Categories.LOAN_SCAM, 1, "community", 1))
+        val p = repo.previewImport("""{"numbers":[
+            {"number":"+910000000101","category":"kyc_scam"},
+            {"number":"+910000000102","category":"loan_scam"}],
+            "blocked_numbers":["+910000000103"], "allowed_numbers":["+910000000104"]}""")
+        assertEquals(1, p.newNumbers)
+        assertEquals(1, p.changed)
+        assertEquals(1, p.blockRules)
+        assertEquals(1, p.allowed)
+        // Nothing written yet
+        assertEquals(Categories.LOAN_SCAM, repo.lookup("+910000000101")?.category)
+        assertNull(repo.lookup("+910000000102"))
+        assertFalse(repo.isNumberBlocked("+910000000103"))
+        assertFalse(repo.isAllowed("+910000000104"))
+        repo.applyImport(p)
+        assertEquals(Categories.KYC_SCAM, repo.lookup("+910000000101")?.category)
+        assertTrue(repo.isNumberBlocked("+910000000103"))
+    }
+
+    @Test fun importNeverOverwritesYourOwnReport() = runBlocking {
+        repo.reportSpam("+910000000101", Categories.LOAN_SCAM)
+        val p = repo.previewImport("""[{"number":"+910000000101","name":"Hacked","category":"business"}]""")
+        assertEquals(1, p.keptYours)
+        repo.applyImport(p)
+        val e = repo.lookup("+910000000101")!!
+        assertEquals(Categories.LOAN_SCAM, e.category)
+        assertEquals("user", e.source)
+    }
+
+    @Test fun sharedListCannotPretendToBeYourReport() = runBlocking {
+        repo.importJson("""{"numbers":[{"number":"+910000000101","category":"loan_scam","source":"user"}]}""")
+        assertEquals("import", repo.lookup("+910000000101")?.source)
+    }
+
+    @Test fun malformedImportThrowsPlainErrorAndWritesNothing() = runBlocking {
+        val bad = listOf("{", "{}", "not json", "[1,2", "[".repeat(100_000))
+        for (json in bad) {
+            try {
+                repo.importJson(json)
+                throw AssertionError("expected failure for ${json.take(10)}")
+            } catch (e: com.opencaller.data.JsonCodec.ImportException) {
+                assertFalse(e.message!!.contains("not json"))   // never echoes file content
+            }
+        }
+        assertEquals(0, repo.totalNumbers().first())
+    }
+
+    @Test fun notSpamSurvivesExportImport() = runBlocking {
+        repo.markNotSpam("+910000000201")
+        val json = repo.exportJson()
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db2 = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            val repo2 = Repository(db2) { now }
+            repo2.importJson(json)
+            assertTrue(repo2.isMarkedNotSpam("+910000000201"))
+        } finally {
+            db2.close()
+        }
+    }
 }

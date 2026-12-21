@@ -15,7 +15,7 @@ class JsonCodecTest {
 
     @Test fun parsesObjectFormAndNormalizes() {
         val json = """{"numbers":[
-            {"number":"+91 00000 00101","name":"X","category":"loan_scam","reports_count":4,"source":"example","last_updated":5},
+            {"number":"+91 00000 00101","name":"X","category":"loan_scam","reports_count":4,"source":"example","last_updated":1600000000000},
             {"number":"+91-00000-00102","category":"KYC_SCAM"}
         ]}"""
         val r = JsonCodec.parseEntries(json, "import", now)
@@ -25,7 +25,7 @@ class JsonCodecTest {
         assertEquals("+910000000101", a.number)
         assertEquals(4, a.reportsCount)
         assertEquals("example", a.source)
-        assertEquals(5L, a.lastUpdated)
+        assertEquals(1_600_000_000_000L, a.lastUpdated)
         val b = r.entries[1]
         assertEquals("+910000000102", b.number)
         assertEquals("kyc_scam", b.category)
@@ -54,21 +54,23 @@ class JsonCodecTest {
         assertEquals(5, r.skipped)
     }
 
-    @Test fun negativeReportsClampedToZero() {
+    @Test fun negativeReportsAreRejected() {
         val r = JsonCodec.parseEntries("""[{"number":"+910000000101","category":"loan_scam","reports_count":-3}]""", "x", now)
-        assertEquals(0, r.entries[0].reportsCount)
+        assertEquals(0, r.entries.size)
+        assertEquals(1, r.skipped)
     }
 
     @Test fun backupRoundTrip() {
-        val numbers = listOf(CallerEntry("+910000000101", "A", "loan_scam", 3, "user", 10))
+        val numbers = listOf(CallerEntry("+910000000101", "A", "loan_scam", 3, "user", 1_600_000_000_000L))
         val rules = listOf(
             BlockRule(1, BlockRule.TYPE_NUMBER, "+910000000201", 1),
             BlockRule(2, BlockRule.TYPE_CATEGORY, Categories.PARCEL_SCAM, 1),
         )
         val allowed = listOf(AllowedNumber("+910000100101", 1))
-        val json = JsonCodec.backupToJson(numbers, rules, allowed, now, "0.1.0")
+        val json = JsonCodec.backupToJson(numbers, rules, allowed, now, "0.1.0", listOf("+910000000301"))
         val b = JsonCodec.parseBackup(json, now)
-        assertEquals(numbers, b.numbers)
+        assertEquals(numbers, b.numbers)   // a real backup may restore "user" (= reported by you)
+        assertEquals(listOf("+910000000301"), b.notSpamNumbers)
         assertEquals(listOf("+910000000201"), b.blockedNumbers)
         assertEquals(listOf("parcel_scam"), b.blockedCategories)
         assertEquals(listOf("+910000100101"), b.allowedNumbers)

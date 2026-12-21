@@ -16,8 +16,31 @@ class Repository(
     private val callers = db.callerDao()
     private val rules = db.ruleDao()
     private val log = db.blockedLogDao()
+    private val overrides = db.overrideDao()
 
-    suspend fun lookup(rawNumber: String): CallerEntry? = callers.find(PhoneNumbers.normalize(rawNumber))
+    /**
+     * The label to use on this phone: the stored entry, unless the user marked the number
+     * "Not spam / wrong label" and the stored label is a spam one (then: no label).
+     */
+    suspend fun lookup(rawNumber: String): CallerEntry? {
+        val number = PhoneNumbers.normalize(rawNumber)
+        val e = callers.find(number) ?: return null
+        return if (Categories.isSpam(e.category) && overrides.has(number)) null else e
+    }
+
+    /** The stored entry, ignoring "Not spam" (for the number sheet, which shows both). */
+    suspend fun lookupStored(rawNumber: String): CallerEntry? = callers.find(PhoneNumbers.normalize(rawNumber))
+
+    suspend fun isMarkedNotSpam(number: String): Boolean = overrides.has(PhoneNumbers.normalize(number))
+
+    /** "Not spam / wrong label": hides any spam label for this number on this phone. Local only. */
+    suspend fun markNotSpam(rawNumber: String) {
+        val number = PhoneNumbers.normalize(rawNumber)
+        if (number.isEmpty()) return
+        overrides.add(LabelOverride(number, clock()))
+    }
+
+    suspend fun undoNotSpam(rawNumber: String) = overrides.remove(PhoneNumbers.normalize(rawNumber))
     fun observe(number: String): Flow<CallerEntry?> = callers.observe(number)
 
     data class ReportOutcome(val entry: CallerEntry, val offerAutoBlock: Boolean)
@@ -27,6 +50,7 @@ class Repository(
         val updated = ReportLogic.applyReport(callers.find(number), number, category, clock())
         callers.upsert(updated)
         rules.disallow(number) // reporting overrides an earlier "Allow"
+        overrides.remove(number) // ... and an earlier "Not spam"
         val blocked = rules.isBlocked(BlockRule.TYPE_NUMBER, number)
         return ReportOutcome(updated, ReportLogic.shouldOfferAutoBlock(updated, blocked))
     }
@@ -83,25 +107,66 @@ class Repository(
     }
 
     suspend fun exportJson(): String = JsonCodec.backupToJson(
-        callers.all(), rules.blockRules(), rules.allowed(), clock(), BuildConfig.VERSION_NAME,
+        callers.all(), rules.blockRules(), rules.allowed(), clock(), BuildConfig.VERSION_NAME, overrides.all(),
     )
 
     data class ImportSummary(val numbers: Int, val blocks: Int, val allowed: Int, val skipped: Int)
 
-    suspend fun importJson(json: String): ImportSummary {
+    /**
+     * What an import would do, computed BEFORE anything is written, so the app can ask the user first.
+     * [changed] counts numbers that already exist here and would get a different label;
+     * [keptYours] counts numbers you reported yourself, which an import never overwrites.
+     */
+    data class ImportPreview(
+        val backup: JsonCodec.Backup,
+        val newNumbers: Int,
+        val changed: Int,
+        val keptYours: Int,
+    ) {
+        val blockRules get() = backup.blockedNumbers.size + backup.blockedCategories.size
+        val allowed get() = backup.allowedNumbers.size
+        val isEmpty get() = backup.numbers.isEmpty() && blockRules == 0 && allowed == 0 && backup.notSpamNumbers.isEmpty()
+    }
+
+    /** Parses and validates; writes nothing. Throws [JsonCodec.ImportException] for unusable files. */
+    suspend fun previewImport(json: String): ImportPreview {
         val b = JsonCodec.parseBackup(json, clock())
-        // Merge: keep the higher report count of what we have and what is imported.
-        val merged = b.numbers.map { incoming ->
+        var new = 0; var changed = 0; var yours = 0
+        for (e in b.numbers) {
+            val have = callers.find(e.number)
+            when {
+                have == null -> new++
+                have.source == "user" && e.source != "user" -> yours++
+                have.category != e.category || have.name != e.name -> changed++
+            }
+        }
+        return ImportPreview(b, new, changed, yours)
+    }
+
+    /** Writes a previewed import. Only call after the user confirmed. */
+    suspend fun applyImport(p: ImportPreview): ImportSummary {
+        val b = p.backup
+        val merged = b.numbers.mapNotNull { incoming ->
             val have = callers.find(incoming.number)
-            if (have != null && have.reportsCount > incoming.reportsCount) incoming.copy(reportsCount = have.reportsCount)
-            else incoming
+            when {
+                have == null -> incoming
+                // Never let a shared list overwrite what you reported yourself.
+                have.source == "user" && incoming.source != "user" -> null
+                // Keep the higher report count of what we have and what is imported.
+                have.reportsCount > incoming.reportsCount -> incoming.copy(reportsCount = have.reportsCount)
+                else -> incoming
+            }
         }
         callers.upsertAll(merged)
         b.blockedNumbers.forEach { blockNumber(it) }
         b.blockedCategories.forEach { setCategoryBlocked(it, true) }
         b.allowedNumbers.forEach { allowNumber(it) }
-        return ImportSummary(merged.size, b.blockedNumbers.size + b.blockedCategories.size, b.allowedNumbers.size, b.skipped)
+        b.notSpamNumbers.forEach { markNotSpam(it) }
+        return ImportSummary(merged.size, p.blockRules, b.allowedNumbers.size, b.skipped + p.keptYours)
     }
+
+    /** Preview + apply in one go (tests and non-interactive use). */
+    suspend fun importJson(json: String): ImportSummary = applyImport(previewImport(json))
 
     private fun startOfToday(): Long = Calendar.getInstance().apply {
         timeInMillis = clock()

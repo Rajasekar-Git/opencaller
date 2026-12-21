@@ -85,3 +85,18 @@ interface BlockedLogDao {
     @Query("DELETE FROM blocked_log")
     suspend fun clear()
 }
+
+@Dao
+interface OverrideDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun add(o: LabelOverride)
+
+    @Query("DELETE FROM label_overrides WHERE number = :number")
+    suspend fun remove(number: String)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM label_overrides WHERE number = :number)")
+    suspend fun has(number: String): Boolean
+
+    @Query("SELECT number FROM label_overrides ORDER BY number")
+    suspend fun all(): List<String>
+}

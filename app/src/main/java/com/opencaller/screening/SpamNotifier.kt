@@ -11,7 +11,7 @@ import android.os.Build
 import android.app.Notification
 import com.opencaller.R
 import com.opencaller.data.CallerEntry
-import com.opencaller.data.Categories
+import com.opencaller.util.Labels
 import com.opencaller.util.PhoneNumbers
 
 /** Heads-up notification shown while the phone rings. Used instead of a draw-over-apps overlay. */
@@ -30,20 +30,24 @@ object SpamNotifier {
 
     fun notificationId(number: String) = number.hashCode()
 
+    /** Expanded text of the spam notification: number, where the label came from, disclaimer. */
+    fun spamDetail(e: CallerEntry): String =
+        "${PhoneNumbers.pretty(e.number)} - ${Labels.origin(e.source)}\n${Labels.DISCLAIMER}"
+
     fun showSpam(context: Context, e: CallerEntry) {
-        val title = "Suspected Spam - ${Categories.label(e.category)} - Reported ${e.reportsCount} times"
-        val n = builder(context, title, PhoneNumbers.pretty(e.number))
+        val title = Labels.spamTitle(e)
+        val n = builder(context, title, "${PhoneNumbers.pretty(e.number)} - ${Labels.origin(e.source)}")
+            .setStyle(Notification.BigTextStyle().bigText(spamDetail(e)))
             .setColor(0xFFD32F2F.toInt())
             .addAction(action(context, e.number, NotificationActionReceiver.ACTION_BLOCK, "Block"))
             .addAction(action(context, e.number, NotificationActionReceiver.ACTION_REPORT, "Report Spam"))
-            .addAction(action(context, e.number, NotificationActionReceiver.ACTION_ALLOW, "Allow"))
+            .addAction(action(context, e.number, NotificationActionReceiver.ACTION_NOT_SPAM, "Not spam"))
             .build()
         post(context, e.number, n)
     }
 
     fun showTrusted(context: Context, e: CallerEntry) {
-        val label = if (e.category == Categories.GOVERNMENT) "Verified Government" else "Verified Business"
-        val n = builder(context, "${e.name} - $label", PhoneNumbers.pretty(e.number))
+        val n = builder(context, "${e.name} - ${Labels.trustedLabel(e)}", PhoneNumbers.pretty(e.number))
             .setColor(0xFF2E7D32.toInt())
             .setTimeoutAfter(60_000)
             .build()
@@ -58,8 +62,17 @@ object SpamNotifier {
             .setCategory(Notification.CATEGORY_CALL)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
+            // Lock screen shows only "Incoming call screened", not the number or label.
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                Notification.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_shield)
+                    .setContentTitle("Incoming call screened by OpenCaller")
+                    .build(),
+            )
 
     private fun action(context: Context, number: String, act: String, label: String): Notification.Action {
+        // Explicit (our own receiver class) + FLAG_IMMUTABLE: no other app can redirect or fill it in.
         val intent = Intent(context, NotificationActionReceiver::class.java)
             .setAction(act)
             .putExtra(NotificationActionReceiver.EXTRA_NUMBER, number)
