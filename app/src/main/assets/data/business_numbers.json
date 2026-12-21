@@ -1,0 +1,10 @@
+{
+  "_comment": "EXAMPLE DATA ONLY. Fictional organisations on fictional numbers (+91 00001 xxxxx is not a dialable Indian number). Do not add real company names with numbers you cannot verify.",
+  "numbers": [
+    {"number": "+910000100101", "name": "Example Bank (fictional)", "category": "business", "reports_count": 0, "source": "example", "last_updated": 1766275200000},
+    {"number": "+910000100102", "name": "Example Telecom Support (fictional)", "category": "business", "reports_count": 0, "source": "example", "last_updated": 1766275200000},
+    {"number": "+910000100103", "name": "Example Food Delivery (fictional)", "category": "business", "reports_count": 0, "source": "example", "last_updated": 1766275200000},
+    {"number": "+910000100201", "name": "Example Govt Helpline (fictional)", "category": "government", "reports_count": 0, "source": "example", "last_updated": 1766275200000},
+    {"number": "+910000100202", "name": "Example City Services (fictional)", "category": "government", "reports_count": 0, "source": "example", "last_updated": 1766275200000}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "_comment": "EXAMPLE DATA ONLY. Every number here is fictional: Indian numbers never start with 0 after +91, so +91 00000 xxxxx cannot be dialled and cannot belong to a real person. Real entries come only from your own reports or community pull requests. See docs/HOW_TO_CONTRIBUTE.md.",
+  "numbers": [
+    {"number": "+910000000101", "name": "Example loan scam", "category": "loan_scam", "reports_count": 14, "source": "example", "last_updated": 1766275200000},
+    {"number": "+910000000102", "name": "Example instant-loan offer", "category": "loan_scam", "reports_count": 5, "source": "example", "last_updated": 1766275200000},
+    {"number": "+910000000201", "name": "Example KYC update scam", "category": "kyc_scam", "reports_count": 22, "source": "example", "last_updated": 1766275200000},
+    {"number": "+910000000202", "name": "Example account-block scam", "category": "kyc_scam", "reports_count": 3, "source": "example", "last_updated": 1766275200000},
+    {"number": "+910000000301", "name": "Example parcel held scam", "category": "parcel_scam", "reports_count": 9, "source": "example", "last_updated": 1766275200000},
+    {"number": "+910000000302", "name": "Example courier customs scam", "category": "parcel_scam", "reports_count": 2, "source": "example", "last_updated": 1766275200000},
+    {"number": "+910000000401", "name": "Example telemarketer", "category": "telemarketing", "reports_count": 7, "source": "example", "last_updated": 1766275200000},
+    {"number": "+910000000402", "name": "Example insurance cold call", "category": "telemarketing", "reports_count": 1, "source": "example", "last_updated": 1766275200000}
+  ]
+}
